@@ -2,33 +2,21 @@ name: Build APK
 
 on:
   push:
+  pull_request:
   workflow_dispatch:
 
 permissions:
   contents: write
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-
-      # Проект ищется сам: в корне, в подпапке или внутри zip
-      - name: Найти проект
-        run: |
-          SET=$(find . -maxdepth 3 -name settings.gradle.kts -not -path "./_src/*" | head -1)
-          if [ -z "$SET" ]; then
-            ZIP=$(ls -1 *.zip 2>/dev/null | head -1)
-            if [ -n "$ZIP" ]; then
-              mkdir -p _src && unzip -q -o "$ZIP" -d _src
-              SET=$(find _src -name settings.gradle.kts | head -1)
-            fi
-          fi
-          if [ -z "$SET" ]; then
-            echo "Не найден settings.gradle.kts: загрузите проект в репозиторий"
-            exit 1
-          fi
-          echo "ROOT=$(dirname "$SET")" >> "$GITHUB_ENV"
 
       - uses: actions/setup-java@v4
         with:
@@ -39,7 +27,10 @@ jobs:
         with:
           gradle-version: 8.7
 
-      # Ключ берётся из секретов репозитория; если их нет, подпись отладочным ключом
+      - name: Сделать gradlew исполняемым
+        run: chmod +x gradlew
+
+      # Ключ берётся из секретов репозитория; если их нет — подпись отладочным ключом
       - name: Подготовить ключ подписи
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
@@ -51,19 +42,34 @@ jobs:
             echo "Секрет KEYSTORE_BASE64 не задан, подпись отладочным ключом"
           fi
 
-      - name: Собрать release
-        working-directory: ${{ env.ROOT }}
+      - name: Тесты и debug APK
         env:
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-        run: gradle assembleRelease --no-daemon
+        run: ./gradlew testDebugUnitTest assembleDebug --no-daemon --stacktrace
+
+      - name: Release APK
+        env:
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: ./gradlew assembleRelease --no-daemon --stacktrace
+
+      - name: Сохранить APK как артефакты
+        uses: actions/upload-artifact@v4
+        with:
+          name: MaterialLauncher-apks
+          path: |
+            app/build/outputs/apk/debug/*.apk
+            app/build/outputs/apk/release/*.apk
+          if-no-files-found: error
 
       - name: Опубликовать релиз
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           mkdir -p out
-          cp "$ROOT"/app/build/outputs/apk/release/*.apk out/MaterialLauncher-release.apk
+          SRC=$(ls app/build/outputs/apk/release/*.apk | head -1)
+          cp "$SRC" out/MaterialLauncher-release.apk
           if [ "$GITHUB_REF_TYPE" = "tag" ]; then TAG="$GITHUB_REF_NAME"; else TAG="build-${{ github.run_number }}"; fi
           gh release create "$TAG" out/MaterialLauncher-release.apk \
             --title "Material Launcher, сборка $TAG" \
-            --notes "Установите MaterialLauncher-release.apk. Список изменений: CHANGELOG.md"
+            --notes "Установите MaterialLauncher-release.apk. Root-режим: см. README.md и magisk-module/README.md. Список изменений: CHANGELOG.md" \
+            --target "$GITHUB_SHA"
