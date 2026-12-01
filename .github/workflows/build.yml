@@ -52,13 +52,19 @@ jobs:
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: ./gradlew assembleRelease --no-daemon --stacktrace
 
-      - name: Сохранить APK как артефакты
+      - name: Собрать root-модуль с тем же APK
+        run: |
+          APK=$(ls app/build/outputs/apk/release/*.apk | head -1)
+          ./magisk-module/build-module.sh "$APK" magisk-module/MaterialLauncherKyy-root-anim.zip
+
+      - name: Сохранить APK и модуль как артефакты
         uses: actions/upload-artifact@v4
         with:
           name: MaterialLauncher-apks
           path: |
             app/build/outputs/apk/debug/*.apk
             app/build/outputs/apk/release/*.apk
+            magisk-module/MaterialLauncherKyy-root-anim.zip
           if-no-files-found: error
 
       - name: Опубликовать релиз
@@ -68,8 +74,9 @@ jobs:
           mkdir -p out
           SRC=$(ls app/build/outputs/apk/release/*.apk | head -1)
           cp "$SRC" out/MaterialLauncher-release.apk
+          cp magisk-module/MaterialLauncherKyy-root-anim.zip out/MaterialLauncherKyy-root-anim.zip
           if [ "$GITHUB_REF_TYPE" = "tag" ]; then TAG="$GITHUB_REF_NAME"; else TAG="build-${{ github.run_number }}"; fi
-          gh release create "$TAG" out/MaterialLauncher-release.apk \
+          gh release create "$TAG" out/MaterialLauncher-release.apk out/MaterialLauncherKyy-root-anim.zip \
             --title "Material Launcher, сборка $TAG" \
-            --notes "Установите MaterialLauncher-release.apk. Root-режим: см. README.md и magisk-module/README.md. Список изменений: CHANGELOG.md" \
+            --notes "MaterialLauncher-release.apk — обычная установка. MaterialLauncherKyy-root-anim.zip — модуль Magisk/KernelSU/APatch с тем же APK, priv-app разрешением и helper анимаций. Не ставьте APK и модуль одновременно без удаления старой версии. Список изменений: CHANGELOG.md" \
             --target "$GITHUB_SHA"
