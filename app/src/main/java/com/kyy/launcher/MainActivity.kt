@@ -321,11 +321,19 @@ class MainActivity : ComponentActivity() {
      * окно приложения морфится из прямоугольника иконки. Иначе используется
      * makeClipRevealAnimation, а в самом крайнем случае — обычный fade.
      */
-    fun startApp(app: AppInfo, icon: android.graphics.Rect? = null, systemAnim: Boolean = false): Boolean {
+    fun startApp(
+        app: AppInfo,
+        icon: android.graphics.Rect? = null,
+        systemAnim: Boolean = false,
+        tile: Boolean = false
+    ): Boolean {
         val i = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
             .setComponent(app.cn).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
-        val speed = (prefs.animSpeed / 100f).coerceIn(0.5f, 2f)
-        val options = if (systemAnim && RemoteAnimation.arm(this, icon, screenCornerPx(this), (440f / speed).toLong())) {
+        val speed = (prefs.animSpeed / 100f).coerceIn(0.25f, 3f)
+        val startCorner = iconStartCornerPx(app, tile, icon)
+        val options = if (systemAnim && RemoteAnimation.arm(
+                this, icon, screenCornerPx(this), startCorner, (380f / speed).toLong()
+            )) {
             val o = RemoteAnimation.activityOptions(this) ?: RemoteAnimation.fallbackOptions(this, icon)
             RemoteAnimation.disarm()
             o
@@ -669,6 +677,18 @@ fun screenCornerPx(a: Activity): Float {
     return 32f * a.resources.displayMetrics.density
 }
 
+/** Скругление окна в начале RemoteAnimation: повторяет форму иконки, на которую нажали. */
+fun iconStartCornerPx(app: AppInfo, tile: Boolean, icon: android.graphics.Rect?): Float {
+    val side = minOf(icon?.width() ?: 0, icon?.height() ?: 0).toFloat()
+    if (side <= 0f) return 0f
+    return if (tile) side * 0.3f else when (AppOverrides.shapeName(app.pkg)) {
+        "square" -> side * prefs.squareCorner.coerceIn(0, 50) / 100f
+        "squircle" -> side * 0.35f
+        "rounded" -> side * 0.22f
+        else -> side / 2f
+    }
+}
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun Home(a: MainActivity) {
@@ -816,7 +836,7 @@ fun Home(a: MainActivity) {
             // новое нажатие: ещё не запущенные приложения отменяем (их анимация играет назад параллельно), откроется только последнее
             launches.forEach { if (!it.started && !it.reverse) { it.aborted = true; it.reverse = true } }
             val ar = android.graphics.Rect(r.left.toInt(), r.top.toInt(), r.right.toInt(), r.bottom.toInt())
-            if (RemoteAnimation.available(a) && a.startApp(app, ar, true)) {
+            if (RemoteAnimation.available(a) && a.startApp(app, ar, true, tile)) {
                 // системный RemoteAnimation сам рисует морфинг иконки в окно приложения
             } else {
                 val pb = a.pagerBounds

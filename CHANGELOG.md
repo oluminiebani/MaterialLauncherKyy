@@ -1,5 +1,10 @@
 # История изменений
 
+## 4.9
+- Исправлена root-анимация запуска: на Android 13+ у `IRemoteAnimationRunner.onAnimationStart` пять аргументов (`transit, apps, wallpapers, nonApps, finishedCallback`), а лаунчер читал четыре. Из-за этого callback завершения не находился, WindowManager ждал таймаут, и переход выглядел рваным. Теперь разбор Parcel учитывает версии Android (Q/R/S+) и завершает анимацию сразу
+- Морфинг окна стал ближе к собственной анимации лаунчера: окно стартует из прямоугольника иконки с её скруглением, раскрывается в полный экран, углы и прозрачность меняются синхронно, добавлен crop для корректного скругления; длительность выровнена со скоростью анимаций лаунчера
+- Добавлена диагностика `MLKRemote` в logcat: видно, выбран ли RemoteAnimation, какие target'ы пришли и отправлен ли callback завершения
+
 ## 4.8
 - Root-режим: определение KernelSU, KernelSU Next, Magisk, Magisk Alpha, APatch и обычного `su`, выдача прав и статус в «Настройки → Root и системные анимации»
 - Системные анимации запуска: при наличии priv-app разрешения `CONTROL_REMOTE_APP_TRANSITION_ANIMATIONS` используется `RemoteAnimation` (hidden API через reflection), `SurfaceControl`-leash анимируется из прямоугольника иконки; без root/разрешения — `makeClipRevealAnimation` и обычный запуск
