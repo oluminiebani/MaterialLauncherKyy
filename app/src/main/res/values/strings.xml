@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pixel_wallpaper_desc">Фото в форме на экране блокировки: при разблокировке форма плавно раскрывается</string>
+    <string name="pixel_wallpaper_author">Material Launcher</string>
+</resources>

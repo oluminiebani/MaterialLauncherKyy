@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<permissions>
+    <!-- Только для установки лаунчера как priv-app через Magisk/KernelSU-модуль. -->
+    <privapp-permissions package="com.kyy.launcher">
+        <permission name="android.permission.CONTROL_REMOTE_APP_TRANSITION_ANIMATIONS" />
+    </privapp-permissions>
+</permissions>

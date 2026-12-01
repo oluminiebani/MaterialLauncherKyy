@@ -1,0 +1,6 @@
+id=materiallauncher_rootanim
+name=Material Launcher — Root System Animations
+version=v1.0
+versionCode=1
+author=oluminiebani
+description=Даёт Material Launcher priv-app разрешение CONTROL_REMOTE_APP_TRANSITION_ANIMATIONS и helper для системных анимаций.

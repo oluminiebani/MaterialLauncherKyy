@@ -21,3 +21,6 @@ keystore*.txt
 # Собранные приложения (их публикуют в Releases)
 *.apk
 *.aab
+
+# Magisk module build output
+magisk-module/*.zip

@@ -1,0 +1,54 @@
+#!/system/bin/sh
+# Material Launcher system animation helper.
+# Использование: mlk-sysanim apply [50..150] | restore | status
+CONF=/data/adb/mlk_sysanim.conf
+
+save_once() {
+  [ -f "$CONF" ] && return
+  w=$(settings get global window_animation_scale)
+  t=$(settings get global transition_animation_scale)
+  a=$(settings get global animator_duration_scale)
+  printf '%s|%s|%s\n' "$w" "$t" "$a" > "$CONF"
+  chmod 600 "$CONF"
+}
+
+put_or_delete() {
+  key="$1"; val="$2"
+  case "$val" in
+    ""|null) settings delete global "$key" >/dev/null 2>&1 ;;
+    *) settings put global "$key" "$val" >/dev/null 2>&1 ;;
+  esac
+}
+
+case "$1" in
+  apply)
+    save_once
+    pct="${2:-100}"
+    case "$pct" in ''|*[!0-9]*) pct=100 ;; esac
+    [ "$pct" -lt 50 ] && pct=50
+    [ "$pct" -gt 150 ] && pct=150
+    scale=$(awk "BEGIN { printf \"%.2f\", $pct / 100 }")
+    settings put global window_animation_scale "$scale"
+    settings put global transition_animation_scale "$scale"
+    settings put global animator_duration_scale "$scale"
+    echo "applied $pct%"
+    ;;
+  restore)
+    [ -f "$CONF" ] || { echo "nothing to restore"; exit 0; }
+    IFS='|' read -r w t a < "$CONF"
+    put_or_delete window_animation_scale "$w"
+    put_or_delete transition_animation_scale "$t"
+    put_or_delete animator_duration_scale "$a"
+    rm -f "$CONF"
+    echo "restored"
+    ;;
+  status)
+    echo "window=$(settings get global window_animation_scale)"
+    echo "transition=$(settings get global transition_animation_scale)"
+    echo "animator=$(settings get global animator_duration_scale)"
+    ;;
+  *)
+    echo "usage: $0 apply [50..150] | restore | status"
+    exit 1
+    ;;
+esac
